@@ -2620,7 +2620,7 @@ let idle;const rst=()=>{clearTimeout(idle);if(auth.currentUser)idle=setTimeout((
 const LH=(()=>{
 const st={txt:'',arch:{},flt:'all'},MO=['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'],
  C={t:'#119c9f',o:'#f58320',p:'#8b5cf6',g:'#10b981',s:'#64748b',r:'#dc2626',b:'#2563eb'},KEEP=new Set(['CT','MRI','USG','IGD','MCU','PME','PMI','CTA','MRA','RM','P4','P3']);
-let CHL=[],Q=[],TG={},TGV=0;
+let CHL=[],Q=[],TG={},TGM={},TGV=0;
 // SAMPLE: contoh teks laporan harian (dipakai sebagai contoh format)
 const SAMPLE=`LAPORAN HARIAN RADIOLOGI
 Hari/Tanggal Kamis, 3 Desember 2026
@@ -2737,7 +2737,7 @@ function parse(t){const R={tgl:'',S:{}};let c=null,m;
   if(m=l.match(/^Hari\s*\/?\s*Tanggal\s*:?\s*(.+)$/i)){R.tgl=m[1];continue}
   if(m=l.match(/^([A-I])\.\s+(.+)$/)){c=R.S[m[1]]={k:m[1],n:m[2],jml:null,d:[],r:[],mode:'r'};continue}
   if(!c)continue;
-  if(c.k==='G'&&(m=l.match(/^(\d+)\.\s+(.+)$/))){const x=m[2],i=x.lastIndexOf(':'),ti=x.slice(0,i).trim(),va=x.slice(i+1).trim(),u=/%/.test(va)?'%':/menit/i.test(va)?'menit':/kejadian/i.test(va)?'kejadian':'',tg=u==='menit'?ti.match(/([≤≥])\s*(\d+)\s*menit/i):null;const gr={no:+m[1],n:ti,raw:va,v:num(va),u,op:tg?tg[1]:'',t:tg?+tg[2]:0};gr.b={op:gr.op,t:gr.t};const ov=TG[gr.no];if(ov){gr.op=ov.op;gr.t=ov.t;gr.ov=1}c.r.push(gr);continue}
+  if(c.k==='G'&&(m=l.match(/^(\d+)\.\s+(.+)$/))){const x=m[2],i=x.lastIndexOf(':'),ti=x.slice(0,i).trim(),va=x.slice(i+1).trim(),u=/%/.test(va)?'%':/menit/i.test(va)?'menit':/kejadian/i.test(va)?'kejadian':'',tg=u==='menit'?ti.match(/([≤≥])\s*(\d+)\s*menit/i):null;const gr={no:+m[1],n:ti,raw:va,v:num(va),u,op:tg?tg[1]:'',t:tg?+tg[2]:0};gr.b={op:gr.op,t:gr.t};const mt=TGM[gr.no]||{};if(mt.hapus){c.del=(c.del||0)+1;continue}if(mt.nama)gr.n=mt.nama;const ov=TG[gr.no];if(ov){gr.op=ov.op;gr.t=ov.t;gr.ov=1}c.r.push(gr);continue}
   if(m=l.match(/^Jumlah\s*:\s*(.+)$/i)){c.jml=num(m[1]);continue}
   if(/^Distribusi/i.test(l)){c.mode='d';continue}
   if(/^Rincian/i.test(l)){c.mode='r';continue}
@@ -2896,30 +2896,52 @@ async function del(){const k=($('#lha')||{}).value;if(!k)return toast('Pilih lap
 const f2=n=>new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(n),
  un=x=>x.u==='menit'?' menit':x.u==='%'?'%':x.u==='kejadian'?' kejadian':'';
 const tgx=x=>x.ov||(x.u==='menit'&&x.t)?x.op+' '+f2(x.t)+un(x):x.u==='kejadian'?'0 kejadian':'–';
-function setTG(v){TG={};Object.values(v||{}).forEach(o=>{if(o&&o.no!=null&&isFinite(o.t)&&['≤','≥','='].includes(o.op))TG[o.no]={op:o.op,t:+o.t}});TGV++}
-function tgList(){const ks=Object.keys(st.arch).sort(),t=ks.length?st.arch[ks[ks.length-1]].teks:SAMPLE,R=parse(t);return R.S.G?R.S.G.r:[]}
+function setTG(v){TG={};TGM={};Object.values(v||{}).forEach(o=>{if(o&&o.no!=null)TGM[o.no]=o;if(o&&o.no!=null&&isFinite(o.t)&&['≤','≥','='].includes(o.op))TG[o.no]={op:o.op,t:+o.t}});TGV++}
+function tgList(){const ks=Object.keys(st.arch).sort(),t=ks.length?st.arch[ks[ks.length-1]].teks:SAMPLE,R=parse(t);const r=R.S.G?R.S.G.r:[];Object.values(TGM).forEach(m=>{if(m.baru&&!m.hapus&&!r.some(x=>x.no===m.no))r.push({no:m.no,n:m.nama,u:'',b:{op:'',t:0}})});return r.sort((a,b)=>a.no-b.no)}
 const dfl=x=>x.b&&x.b.t?x.b.op+' '+f2(x.b.t)+un(x):x.u==='kejadian'?'0 kejadian':x.u==='%'?(/Keterlambatan|Kerusakan/i.test(x.n)?'0% (hanya dipantau)':'100%'):'–';
 // tgEd / tgSave / tgReset: editor target indikator di Pengaturan (admin)
 function tgEd(){const g=tgList();
  return `<h3 style="margin-top:32px">Target Indikator Mutu (Laporan Harian dan Mingguan)</h3><p class="m" style="font-size:12px;line-height:1.7;margin:0 0 14px">Kosongkan operator dan angka untuk memakai target bawaan (dibaca dari judul indikator). Jika diisi, status Tercapai atau Tidak tercapai dihitung dari target ini. Perubahan berlaku untuk semua perangkat dan seluruh laporan, termasuk yang sudah tersimpan.</p>
-<div id="tgbox">`+T(['No','Indikator','Target bawaan','Operator','Target baru'],g.map(x=>{const o=TG[x.no];
-  return[x.no,esc(x.n),esc(dfl(x)),`<select data-tg="op" data-no="${x.no}" style="width:110px"><option value="">(bawaan)</option>${['≤','≥','='].map(p=>`<option${o&&o.op===p?' selected':''}>${p}</option>`).join('')}</select>`,
-   `<input data-tg="t" data-no="${x.no}" type="number" step="any" min="0" value="${o?o.t:''}" style="width:110px"> <span class="m">${esc(un(x).trim())}</span>`]}),[1])+
- `</div><div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button type="button" class="btn" data-lh="tgsave"><i class="fa-solid fa-floppy-disk"></i> Simpan Target</button><button type="button" class="btn s" style="background:#94a3b8;padding:12px 16px" data-lh="tgreset">Kembalikan Semua ke Bawaan</button></div>`}
+<div id="tgbox">`+T(['No','Indikator','Target bawaan','Operator','Target baru','Aksi'],g.map(x=>{const o=TG[x.no];
+  return[x.no,`<span hidden>${esc(x.n)}</span><input data-tg="n" data-no="${x.no}" maxlength="200" value="${esc(x.n)}" style="width:100%;min-width:240px">`,esc(dfl(x)),`<select data-tg="op" data-no="${x.no}" style="width:110px"><option value="">(bawaan)</option>${['≤','≥','='].map(p=>`<option${o&&o.op===p?' selected':''}>${p}</option>`).join('')}</select>`,
+   `<input data-tg="t" data-no="${x.no}" type="number" step="any" min="0" value="${o?o.t:''}" style="width:110px"> <span class="m">${esc(un(x).trim())}</span>`,`<button type="button" class="btn s" style="background:var(--bad)" data-lh="tgdel" data-no="${x.no}" title="Hapus indikator"><i class="fa-solid fa-trash"></i></button>`]}),[1])+
+ `</div><div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center"><input id="tgnn" maxlength="200" placeholder="Nama indikator baru" style="flex:1;min-width:220px"><select id="tgno" style="width:100px">${['≤','≥','='].map(p=>`<option>${p}</option>`).join('')}</select><input id="tgnt" type="number" step="any" min="0" placeholder="Target" style="width:110px"><button type="button" class="btn s" data-lh="tgadd"><i class="fa-solid fa-plus"></i> Tambah</button></div>`+
+ Object.values(TGM).filter(m=>m.hapus).map(m=>`<button type="button" class="btn s" style="background:#94a3b8;margin:10px 8px 0 0" data-lh="tgback" data-no="${m.no}">Pulihkan #${m.no} ${esc(m.nama||'')}</button>`).join('')+
+ `<div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap"><button type="button" class="btn" data-lh="tgsave"><i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan</button><button type="button" class="btn s" style="background:#94a3b8;padding:12px 16px" data-lh="tgreset">Kembalikan Semua ke Bawaan</button></div>`}
 function tgRefresh(){const b=$('#tgw');if(b&&!b.contains(document.activeElement))b.innerHTML=tgEd();if(window.pgTgFilt)pgTgFilt()}
 async function tgSave(){if(U.role!=='admin')return toast('Hanya admin yang dapat mengubah target',1);
  const g=tgList(),o={};let bad='';
+ Object.values(TGM).forEach(m=>{if(m.hapus||m.baru||m.nama)o['n'+m.no]={...m}});
  document.querySelectorAll('#tgbox [data-tg="t"]').forEach(e=>{const no=+e.dataset.no,op=document.querySelector(`#tgbox [data-tg="op"][data-no="${no}"]`).value,v=e.value.trim();
+  const nm=document.querySelector(`#tgbox [data-tg="n"][data-no="${no}"]`).value.trim(),x0=g.find(i=>i.no===no),m0=TGM[no]||{};
+  if(!nm){bad=bad||'Indikator #'+no+': nama tidak boleh kosong';return}
+  const meta={no};if(m0.baru)meta.baru=true;if(m0.nama||m0.baru||(x0&&nm!==x0.n))meta.nama=nm;
+  if(meta.nama||meta.baru)o['n'+no]=meta;else delete o['n'+no];
   if(!v&&!op)return;if(!v||!op){bad=bad||'Indikator #'+no+': isi operator dan angka target, atau kosongkan keduanya';return}
   const t=parseFloat(v.replace(',','.')),x=g.find(i=>i.no===no);
   if(!isFinite(t)||t<0||t>100000){bad=bad||'Indikator #'+no+': angka target tidak valid';return}
   if(x&&x.u==='%'&&t>100){bad=bad||'Indikator #'+no+': target persen maksimal 100';return}
-  o['n'+no]={no,op,t,n:(x?x.n:'').slice(0,80)}});
+  o['n'+no]={...meta,op,t}});
  if(bad)return toast(bad,1);
- try{await db.ref('pengaturan/target').set(Object.keys(o).length?o:null);audit('ubah','pengaturan','target','Target indikator mutu diperbarui ('+Object.keys(o).length+' indikator memakai target khusus)');toast('Target tersimpan ✓')}
+ try{await db.ref('pengaturan/target').set(Object.keys(o).length?o:null);audit('ubah','pengaturan','target','Target indikator mutu diperbarui ('+Object.keys(o).length+' indikator diubah)');toast('Target tersimpan ✓')}
  catch(x){toast(x.code==='PERMISSION_DENIED'?'Ditolak server. Hanya admin yang dapat menyimpan target.':'Gagal: '+x.message,1)}}
-async function tgReset(){if(U.role!=='admin')return toast('Hanya admin yang dapat mengubah target',1);if(!await ask('Kembalikan semua target ke bawaan?'))return;
+async function tgReset(){if(U.role!=='admin')return toast('Hanya admin yang dapat mengubah target',1);if(!await ask('Kembalikan semua ke bawaan? Indikator tambahan akan hilang, yang dihapus akan muncul lagi.'))return;
  try{await db.ref('pengaturan/target').remove();audit('ubah','pengaturan','target','Target indikator mutu dikembalikan ke bawaan');toast('Target dikembalikan ke bawaan')}catch(x){toast('Gagal: '+x.message,1)}}
+
+// tambah / hapus / pulihkan indikator (langsung tersimpan)
+async function tgItem(a,no){if(U.role!=='admin')return toast('Hanya admin yang dapat mengubah indikator',1);
+ const ref=k=>db.ref('pengaturan/target/n'+k);
+ try{
+  if(a==='tgadd'){const nama=$('#tgnn').value.trim(),v=$('#tgnt').value.trim(),op=$('#tgno').value;
+   if(!nama)return toast('Isi nama indikator',1);
+   no=Math.max(0,...tgList().map(x=>x.no),...Object.values(TGM).map(m=>m.no))+1;
+   const d={no,nama,baru:true};if(v){d.op=op;d.t=+v}await ref(no).set(d)}
+  else if(a==='tgdel'){if(!await ask('Hapus indikator #'+no+'?'))return;const m=TGM[no]||{};
+   if(m.baru)await ref(no).remove();else await ref(no).set({...m,no,hapus:true,nama:(tgList().find(x=>x.no===no)||{}).n||''})}
+  else{const m={...TGM[no]};delete m.hapus;await ref(no).set(m)}
+  audit('ubah','pengaturan','target','Indikator mutu #'+no+({tgadd:' ditambahkan',tgdel:' dihapus',tgback:' dipulihkan'})[a]);
+  $('#tgw').innerHTML=tgEd();pgTgFilt();toast('Indikator #'+no+' diperbarui ✓')}
+ catch(x){toast('Gagal: '+x.message,1)}}
 
 // pemeriksa format: sev bad = tidak terbaca, warn = terbaca tetapi tidak sesuai, info = catatan
 function chk(t){const out=[],add=(ln,bg,tx,why,sev)=>out.push({ln,bg,tx,why,sev:sev||'bad'}),L=t.split(/\r?\n/),hl={},bl={},seen={},gn=[];
@@ -2957,7 +2979,7 @@ function chk(t){const out=[],add=(ln,bg,tx,why,sev)=>out.push({ln,bg,tx,why,sev:
  if(S.E)S.E.r.forEach(x=>{if(x.v!==x.p4+x.p3+x.as)add(bl['E|'+x.n.toLowerCase()+'|r']||0,'Bagian E',x.n+': '+x.v+' (P4 '+x.p4+' + P3 '+x.p3+' + Ass '+x.as+' = '+(x.p4+x.p3+x.as)+')','Jumlah tidak sama dengan P4 + P3 + Ass','warn')});
  if(S.H&&S.G){const f=n=>S.H.r.find(x=>new RegExp(n,'i').test(x.n)),tt=f('^total'),tc2=f('tercapai'),ok=S.G.r.filter(x=>stt(x)==='ok').length;
   ['tercapai','total','capaian'].forEach(k=>{const x=f(k==='total'?'^total':k);if(!x)add(hl.H||0,'Bagian H','(tidak ada "'+k+'")','Baris '+k+' tidak ditemukan di rekap','warn');else if(!/\d/.test(x.raw))add(bl['H|'+x.n.toLowerCase()+'|r']||0,'Bagian H',x.n+': '+x.raw,'Nilai rekap tidak berisi angka')});
-  if(tt&&tt.v!==S.G.r.length)add(bl['H|'+tt.n.toLowerCase()+'|r']||hl.H||0,'Bagian H','Total: '+tt.v,'Total rekap '+tt.v+' tidak sama dengan jumlah indikator di Bagian G ('+S.G.r.length+')','warn');
+  if(tt&&tt.v!==S.G.r.length+(S.G.del||0))add(bl['H|'+tt.n.toLowerCase()+'|r']||hl.H||0,'Bagian H','Total: '+tt.v,'Total rekap '+tt.v+' tidak sama dengan jumlah indikator di Bagian G ('+S.G.r.length+')','warn');
   if(tc2&&tc2.v!==ok)add(bl['H|'+tc2.n.toLowerCase()+'|r']||hl.H||0,'Bagian H','Tercapai: '+tc2.v,'Rekap menulis '+tc2.v+' tercapai, hitungan dashboard '+ok+'. Indikator tanpa target tertulis dihitung Pantau; atur targetnya di Pengaturan','info')}
  return out.sort((a,b)=>(a.sev==='bad'?0:a.sev==='warn'?1:2)-(b.sev==='bad'?0:b.sev==='warn'?1:2)||a.ln-b.ln)}
 const SV={bad:['Tidak terbaca','bad'],warn:['Tidak sesuai','wt'],info:['Catatan','']};
@@ -2972,6 +2994,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-lh]');if(!
  else if(a==='iss'){popup(chk(st.txt))}
  else if(a==='tgsave')tgSave();
  else if(a==='tgreset')tgReset();
+ else if(a==='tgadd'||a==='tgdel'||a==='tgback')tgItem(a,+b.dataset.no);
  else if(a==='save')save();
  else if(a==='del')del();
  else if(a==='print')window.print();
