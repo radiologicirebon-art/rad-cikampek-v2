@@ -490,7 +490,7 @@ const FASILITAS={kh:{nama:'RS Karya Husada Cikampek',fb:{
   projectId:"kh-v2-8bbe5",storageBucket:"kh-v2-8bbe5.firebasestorage.app",
   messagingSenderId:"1054686406095",appId:"1:1054686406095:web:8ff4ecf687d222f6131eba"}}};
 const FAS=FASILITAS[new URLSearchParams(location.search).get('rs')]||FASILITAS.kh;
-const SUPER='GANTI_EMAIL_SUPERADMIN'; // email Superadmin, huruf kecil; samakan dengan Rules
+const SUPER='ino.haadiwinata61@gmail.com'; // email Superadmin, huruf kecil; samakan dengan Rules
 firebase.initializeApp(FAS.fb);
 window.RSLOGO=new Image();
 // Logo RS dari Pengaturan: tampil di layar login, menu samping, dan cetakan
@@ -2495,7 +2495,7 @@ $('#mt').onclick=()=>{document.body.classList.toggle('mini');localStorage.mini=d
 // FORM LOGIN: masuk dengan email & password
 $('#lf').onsubmit=async e=>{e.preventDefault();$('#le').textContent='';const f=e.target;if(MODE==='daftar')return daftar(f);
   const b=$('#lbt');b.disabled=true;b.textContent='Memproses...';
-  try{await auth.signInWithEmailAndPassword(f.e.value.trim(),f.p.value)}catch(x){$('#le').textContent='Email atau password salah.'}
+  try{await auth.signInWithEmailAndPassword(f.e.value.trim(),f.p.value)}catch(x){console.warn(x);$('#le').textContent='Gagal masuk ('+x.code+'). Periksa email, password, atau koneksi.'}
   b.disabled=false;b.textContent='Masuk'};
 
 // DUA TAMPILAN: Masuk (sudah punya akun) dan Daftar (isi formulir dulu)
@@ -3584,7 +3584,8 @@ auth.onAuthStateChanged(async u=>{
   await u.getIdToken(true);
   let p=(await db.ref('users/'+u.uid).once('value').catch(()=>null))?.val();
   const nama=u.displayName||u.email.split('@')[0];
-  if(!p&&u.email===SUPER){p={nama,email:u.email,role:'admin'};await db.ref('users/'+u.uid).set(p);await db.ref('superadmin/'+u.uid).set(true)}
+  if(!p&&u.email===SUPER){p={nama,email:u.email,role:'admin'};await db.ref('users/'+u.uid).set(p);}
+  if(u.email===SUPER)await db.ref('superadmin/'+u.uid).set(true).catch(e=>console.warn('superadmin:',e.code||e.message));
   if(!p){const d=(await db.ref('pendaftar/'+u.uid).once('value').catch(()=>null))?.val();if(!d)await db.ref('pendaftar/'+u.uid).set({nama,email:u.email}).catch(()=>{});return tolak(d?.ditolak?'Pendaftaran ditolak. Hubungi Superadmin.':'Belum bisa masuk: menunggu persetujuan Superadmin.')}
   cekSet((await db.ref('pengaturan').once('value').catch(()=>null))?.val());
   if(KURANG.length&&p.role!=='admin')return tolak('Pengaturan fasilitas belum lengkap. Hubungi Superadmin.');
